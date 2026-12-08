@@ -20,3 +20,4 @@ rule CandidateVelvetHeronBeacon {
         and filesize <= 65536
         and 3 of them
 }
+
