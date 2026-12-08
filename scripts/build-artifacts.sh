@@ -31,6 +31,18 @@ for crate in "${rust_lambdas[@]}"; do
   cp "$ROOT/target/lambda/oxblood-$crate/bootstrap.zip" "$DIST/$crate.zip"
 done
 
+# ---------------------------------------------------------------- Harness
+# Plain x86_64 Linux executable for the rules pipeline's CodeBuild projects.
+# Built through cargo-lambda so it links against an old enough glibc to run on
+# the CodeBuild image regardless of the build host.
+if [[ -f "$ROOT/crates/harness/Cargo.toml" ]]; then
+  echo "build: harness (x86_64)"
+  (cd "$ROOT" && cargo lambda build --release --x86-64 -p oxblood-harness)
+  cp "$ROOT/target/lambda/oxblood-harness/bootstrap" "$DIST/harness"
+else
+  echo "skip: crates/harness does not exist yet"
+fi
+
 # ---------------------------------------------------------------- Ruby
 shopt -s nullglob
 gemfiles=("$ROOT"/lambdas/*/Gemfile)
@@ -67,4 +79,4 @@ fi
 
 echo "artifacts:"
 ls -la "$DIST"
-( cd "$DIST" && find . -type f -name '*.zip' -exec sha256sum {} + ) > "$DIST/SHA256SUMS" || true
+( cd "$DIST" && find . -type f ! -name SHA256SUMS -exec sha256sum {} + ) > "$DIST/SHA256SUMS" || true

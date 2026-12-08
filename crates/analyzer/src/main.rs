@@ -11,11 +11,13 @@ mod scan;
 
 use std::collections::HashMap;
 use std::env;
+use std::sync::Arc;
 
 use aws_lambda_events::event::s3::{S3Event, S3EventRecord};
 use aws_sdk_dynamodb::types::AttributeValue;
 use chrono::{SecondsFormat, Utc};
 use lambda_runtime::{Error, LambdaEvent, service_fn};
+use tokio::sync::RwLock;
 use yara_x::Rules;
 
 use crate::scan::Status;
@@ -28,9 +30,17 @@ struct App {
     ddb: aws_sdk_dynamodb::Client,
     table: String,
     max_sample_bytes: i64,
+    rulesets_bucket: String,
+    ruleset_key: String,
+    ruleset: RwLock<Arc<Ruleset>>,
+}
+
+/// A compiled ruleset and the S3 object version it came from.
+struct Ruleset {
     rules: Rules,
-    /// S3 version ID of the loaded ruleset, or `none` when no ruleset exists.
-    ruleset_version: String,
+    /// S3 version ID (or `ETag` on an unversioned bucket), or `none` when no
+    /// ruleset object exists yet.
+    version: String,
 }
 
 #[tokio::main]
@@ -41,15 +51,10 @@ async fn main() -> Result<(), Error> {
     let s3 = aws_sdk_s3::Client::new(&config);
     let ddb = aws_sdk_dynamodb::Client::new(&config);
 
-    // Loaded once per cold start. A new ruleset version is picked up when the
-    // execution environment is recycled.
-    let (rules, ruleset_version) = load_ruleset(
-        &s3,
-        &env::var("RULESETS_BUCKET")?,
-        &env::var("RULESET_KEY").unwrap_or_else(|_| "ruleset.yar".to_owned()),
-    )
-    .await?;
-    tracing::info!(ruleset_version, "ruleset loaded");
+    let rulesets_bucket = env::var("RULESETS_BUCKET")?;
+    let ruleset_key = env::var("RULESET_KEY").unwrap_or_else(|_| "ruleset.yar".to_owned());
+    let ruleset = load_ruleset(&s3, &rulesets_bucket, &ruleset_key).await?;
+    tracing::info!(version = ruleset.version, "ruleset loaded");
 
     let app = App {
         s3,
@@ -59,8 +64,9 @@ async fn main() -> Result<(), Error> {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(32 * 1024 * 1024),
-        rules,
-        ruleset_version,
+        rulesets_bucket,
+        ruleset_key,
+        ruleset: RwLock::new(Arc::new(ruleset)),
     };
     let app = &app;
 
@@ -75,30 +81,73 @@ async fn main() -> Result<(), Error> {
 
 /// Fetch and compile the ruleset. A missing object is not an error: the
 /// pipeline starts with zero rules, and every sample is `UNMATCHED`.
-async fn load_ruleset(
-    s3: &aws_sdk_s3::Client,
-    bucket: &str,
-    key: &str,
-) -> Result<(Rules, String), Error> {
+async fn load_ruleset(s3: &aws_sdk_s3::Client, bucket: &str, key: &str) -> Result<Ruleset, Error> {
     match s3.get_object().bucket(bucket).key(key).send().await {
         Ok(out) => {
-            let version = out.version_id().unwrap_or("unversioned").to_owned();
+            let version = object_version(out.version_id(), out.e_tag());
             let body = out.body.collect().await?.into_bytes();
-            let source = std::str::from_utf8(&body)?;
-            Ok((scan::compile(source)?, version))
+            let rules = scan::compile(std::str::from_utf8(&body)?)?;
+            Ok(Ruleset { rules, version })
         }
         Err(e)
             if e.as_service_error()
                 .is_some_and(aws_sdk_s3::operation::get_object::GetObjectError::is_no_such_key) =>
         {
             tracing::warn!(bucket, key, "no ruleset found, scanning with zero rules");
-            Ok((scan::compile("")?, "none".to_owned()))
+            Ok(Ruleset {
+                rules: scan::compile("")?,
+                version: "none".to_owned(),
+            })
         }
         Err(e) => Err(Box::new(aws_sdk_s3::Error::from(e))),
     }
 }
 
+fn object_version(version_id: Option<&str>, e_tag: Option<&str>) -> String {
+    version_id.or(e_tag).unwrap_or("unversioned").to_owned()
+}
+
 impl App {
+    /// The ruleset to scan with. One cheap HEAD per invocation checks whether
+    /// the rules pipeline has shipped a new version; if so it is loaded before
+    /// scanning, so a freshly approved rule applies to the very next sample.
+    /// If the check or the reload fails, the previous ruleset keeps working.
+    async fn current_ruleset(&self) -> Arc<Ruleset> {
+        let loaded = self.ruleset.read().await.clone();
+        let head = self
+            .s3
+            .head_object()
+            .bucket(&self.rulesets_bucket)
+            .key(&self.ruleset_key)
+            .send()
+            .await;
+        let latest = match &head {
+            Ok(out) => object_version(out.version_id(), out.e_tag()),
+            // Not found: either no ruleset yet (already "none") or it was
+            // removed, in which case keep what we have.
+            Err(_) => return loaded,
+        };
+        if latest == loaded.version {
+            return loaded;
+        }
+        match load_ruleset(&self.s3, &self.rulesets_bucket, &self.ruleset_key).await {
+            Ok(fresh) => {
+                tracing::info!(
+                    from = loaded.version,
+                    to = fresh.version,
+                    "ruleset reloaded"
+                );
+                let fresh = Arc::new(fresh);
+                *self.ruleset.write().await = fresh.clone();
+                fresh
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "ruleset reload failed, keeping previous version");
+                loaded
+            }
+        }
+    }
+
     async fn handle(&self, record: &S3EventRecord) -> Result<(), Error> {
         let bucket = record
             .s3
@@ -113,6 +162,7 @@ impl App {
             .as_deref()
             .or(object.key.as_deref())
             .ok_or("event has no key")?;
+        let ruleset = self.current_ruleset().await;
         let now = Utc::now();
         let scanned_at = now.to_rfc3339_opts(SecondsFormat::Millis, true);
 
@@ -121,7 +171,7 @@ impl App {
             ("scanned_at".to_owned(), s(scanned_at)),
             ("s3_bucket".to_owned(), s(bucket)),
             ("s3_key".to_owned(), s(key)),
-            ("ruleset_version".to_owned(), s(&self.ruleset_version)),
+            ("ruleset_version".to_owned(), s(&ruleset.version)),
             (
                 "expires_at".to_owned(),
                 n(now.timestamp() + RESULT_TTL_DAYS * 86_400),
@@ -149,7 +199,7 @@ impl App {
                 .into_bytes();
 
             let features = oxblood_features::extract(&data);
-            let matches = scan::scan(&self.rules, &data)?;
+            let matches = scan::scan(&ruleset.rules, &data)?;
             let status = Status::decide(&matches, features.is_malformed());
 
             item.insert("pk".to_owned(), s(format!("SAMPLE#{}", features.sha256)));

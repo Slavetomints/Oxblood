@@ -18,3 +18,24 @@ module "analyzer" {
   subnet_ids        = module.network.private_subnet_ids
   security_group_id = module.network.analyzer_security_group_id
 }
+
+module "drafter" {
+  source             = "../../modules/drafter"
+  artifacts_bucket   = var.artifacts_bucket
+  artifact_version   = var.artifact_version
+  results_stream_arn = module.storage.results_table.stream_arn
+  github_repository  = var.github_repository
+  model_id           = var.drafter_model_id
+}
+
+module "rules_pipeline" {
+  source            = "../../modules/rules-pipeline"
+  github_repository = var.github_repository
+  artifacts_bucket  = var.artifacts_bucket
+  artifact_version  = var.artifact_version
+  samples_bucket    = module.storage.samples_bucket
+  corpora_bucket    = module.storage.corpora_bucket
+  reports_bucket    = module.storage.reports_bucket
+  rulesets_bucket   = module.storage.rulesets_bucket
+  results_table     = module.storage.results_table
+}

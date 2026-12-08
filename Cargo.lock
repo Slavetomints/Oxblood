@@ -2384,6 +2384,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxblood-harness"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "oxblood-testbed",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "yara-x",
+]
+
+[[package]]
 name = "oxblood-testbed"
 version = "0.1.0"
 dependencies = [

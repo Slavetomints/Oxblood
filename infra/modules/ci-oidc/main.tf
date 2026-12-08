@@ -1,7 +1,7 @@
 # GitHub Actions -> AWS via OIDC. No long-lived keys.
 #
 # Two roles:
-#   plan  : trusted for pushes to main (sub = repo:<repo>:ref:refs/heads/main).
+#   plan  : trusted for pushes to main (sub = repo:<owner>@<id>/<repo>@<id>:ref:refs/heads/main).
 #           Read-only plus state read/write (lockfile) and artifact upload.
 #   apply : trusted for the GitHub Environment (sub = repo:<repo>:environment:<env>).
 #           When a job declares `environment:`, GitHub replaces the ref in the
@@ -25,6 +25,13 @@ locals {
   oidc_host  = "token.actions.githubusercontent.com"
 
   oidc_provider_arn = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
+
+  # GitHub issues immutable OIDC subjects for this repository: the owner and
+  # repository carry their numeric IDs ("repo:owner@123/name@456:..."). A
+  # renamed or re-registered account or repo therefore cannot inherit the trust.
+  owner          = split("/", var.github_repository)[0]
+  repo           = split("/", var.github_repository)[1]
+  subject_prefix = "repo:${local.owner}@${var.github_owner_id}/${local.repo}@${var.github_repository_id}"
 
   ci_path       = "/oxblood/ci/"
   workload_path = "/oxblood/workload/"
@@ -119,7 +126,7 @@ data "aws_iam_policy_document" "trust_plan" {
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values   = ["${local.subject_prefix}:ref:refs/heads/main"]
     }
   }
 }
@@ -139,7 +146,7 @@ data "aws_iam_policy_document" "trust_apply" {
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:${var.github_repository}:environment:${var.deploy_environment}"]
+      values   = ["${local.subject_prefix}:environment:${var.deploy_environment}"]
     }
   }
 }

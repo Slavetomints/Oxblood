@@ -1,0 +1,59 @@
+# Rules pipeline, stage "Deploy". Runs only after the manual approval.
+#
+# Marks the candidate as approved, merges its pull request, then rebuilds the
+# ruleset from main and uploads it as a new version. Embedded into the
+# CodeBuild project by Terraform; the copy in a pull request never runs.
+version: 0.2
+
+env:
+  shell: bash
+  secrets-manager:
+    GITHUB_TOKEN: oxblood/github-pipeline-token
+
+phases:
+  install:
+    commands:
+      - aws s3 cp "$HARNESS_URI" /usr/local/bin/oxblood-harness --only-show-errors
+      - chmod +x /usr/local/bin/oxblood-harness
+  build:
+    commands:
+      - |
+        set -euo pipefail
+        shopt -s nullglob
+        API="https://api.github.com/repos/$GITHUB_REPO"
+        gh_api() {
+          curl -sS --fail-with-body --max-time 30 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" "$@"
+        }
+
+        PULLS="$(gh_api "$API/commits/$COMMIT_ID/pulls")"
+        PR="$(jq -r '[.[] | select(.state == "open")][0].number // empty' <<< "$PULLS")"
+        BRANCH="$(jq -r '[.[] | select(.state == "open")][0].head.ref // empty' <<< "$PULLS")"
+        if [[ -z "$PR" || ! "$BRANCH" =~ ^candidate/[0-9a-f]{12}$ ]]; then
+          echo "commit $COMMIT_ID is not the head of an open candidate PR (branch: '$BRANCH')"
+          exit 1
+        fi
+
+        # The required status check on main. Only this stage reports success.
+        jq -n '{state: "success", description: "Approved by a human reviewer", context: "oxblood/rules-pipeline"}' \
+          | gh_api -X POST "$API/statuses/$COMMIT_ID" -d @- > /dev/null
+
+        # Pinning the merge to the tested commit refuses a branch that moved
+        # after the tests ran.
+        jq -n --arg sha "$COMMIT_ID" '{merge_method: "squash", sha: $sha}' \
+          | gh_api -X PUT "$API/pulls/$PR/merge" -d @- > /dev/null
+        echo "merged PR #$PR"
+
+        # Build the ruleset from main as it is now, not from the PR branch,
+        # so rules merged while this one waited for approval are included.
+        mkdir -p main all
+        gh_api -L "$API/tarball/main" | tar -xz --strip-components=1 -C main
+        for f in main/rules/live/*.yar; do cp "$f" all/; done
+        for f in main/rules/candidates/*.yar; do cp "$f" "all/candidate-$(basename "$f")"; done
+        oxblood-harness bundle --live all --out ruleset.yar
+        echo "ruleset: $(grep -cE '^\s*rule\s' ruleset.yar) rules"
+
+        aws s3 cp ruleset.yar "s3://$RULESETS_BUCKET/$RULESET_KEY" --only-show-errors
+        aws s3api head-object --bucket "$RULESETS_BUCKET" --key "$RULESET_KEY" --query VersionId --output text

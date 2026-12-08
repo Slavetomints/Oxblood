@@ -71,7 +71,7 @@ Settings > Environments > New environment `dev`:
 2. **Deployment branches and tags**: "Selected branches and tags", add rule `main`.
 
 Step 2 is a security control, not a nicety. When a job runs in an environment,
-GitHub's OIDC token carries `sub = repo:Slavetomints/Oxblood:environment:dev`
+GitHub's OIDC token carries `sub = repo:Slavetomints@<owner id>/Oxblood@<repo id>:environment:dev`
 and drops the branch. The apply role trusts exactly that subject, so
 the environment's branch policy is the only thing keeping the apply role
 main-only. Without it, a workflow on any branch (including drafter-created

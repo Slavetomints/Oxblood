@@ -43,3 +43,15 @@ variable "budget_alert_usd" {
   type        = number
   default     = 5
 }
+
+variable "github_owner_id" {
+  description = "Numeric ID of the GitHub account that owns the repository (gh api user --jq .id)."
+  type        = number
+  default     = 161798204
+}
+
+variable "github_repository_id" {
+  description = "Numeric ID of the GitHub repository (gh api repos/<owner>/<repo> --jq .id)."
+  type        = number
+  default     = 1463195609
+}

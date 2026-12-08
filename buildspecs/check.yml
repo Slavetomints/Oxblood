@@ -1,0 +1,89 @@
+# Rules pipeline, stage "Validate-and-Test".
+#
+# Terraform embeds this file into the CodeBuild project. The copy in a pull
+# request is never executed, so a candidate branch cannot change what runs
+# here. For the same reason every command is inline: no script from the
+# checked-out source is trusted.
+version: 0.2
+
+env:
+  shell: bash
+  secrets-manager:
+    GITHUB_TOKEN: oxblood/github-pipeline-token
+
+phases:
+  install:
+    commands:
+      - aws s3 cp "$HARNESS_URI" /usr/local/bin/oxblood-harness --only-show-errors
+      - chmod +x /usr/local/bin/oxblood-harness
+  build:
+    commands:
+      - |
+        set -euo pipefail
+        shopt -s nullglob
+        API="https://api.github.com/repos/$GITHUB_REPO"
+        gh_api() {
+          curl -sS --fail-with-body --max-time 30 \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" "$@"
+        }
+        set_status() {
+          jq -n --arg state "$1" --arg description "$2" \
+            '{state: $state, description: $description, context: "oxblood/rules-pipeline"}' \
+            | gh_api -X POST "$API/statuses/$COMMIT_ID" -d @- > /dev/null
+        }
+
+        # Which pull request is this commit the head of?
+        PULLS="$(gh_api "$API/commits/$COMMIT_ID/pulls")"
+        PR="$(jq -r '[.[] | select(.state == "open")][0].number // empty' <<< "$PULLS")"
+        BRANCH="$(jq -r '[.[] | select(.state == "open")][0].head.ref // empty' <<< "$PULLS")"
+        if [[ -z "$PR" || ! "$BRANCH" =~ ^candidate/[0-9a-f]{12}$ ]]; then
+          echo "commit $COMMIT_ID is not the head of an open candidate PR (branch: '$BRANCH')"
+          exit 1
+        fi
+        SHORT="${BRANCH#candidate/}"
+        CANDIDATE="rules/candidates/$SHORT.yar"
+        test -f "$CANDIDATE" || { echo "missing $CANDIDATE"; exit 1; }
+        echo "PR #$PR, branch $BRANCH, candidate $CANDIDATE"
+
+        # Live set: approved rules plus every previously merged candidate.
+        mkdir -p work/live work/goodware work/malicious
+        for f in rules/live/*.yar; do cp "$f" work/live/; done
+        for f in rules/candidates/*.yar; do
+          [[ "$f" == "$CANDIDATE" ]] || cp "$f" "work/live/candidate-$(basename "$f")"
+        done
+
+        aws s3 sync "s3://$CORPORA_BUCKET/goodware" work/goodware --only-show-errors
+        aws s3 sync "s3://$CORPORA_BUCKET/testbed" work/malicious/testbed --only-show-errors
+        aws s3 sync "s3://$SAMPLES_BUCKET" work/malicious/samples --only-show-errors
+
+        set +e
+        oxblood-harness check \
+          --candidate "$CANDIDATE" --live work/live \
+          --goodware work/goodware --malicious work/malicious \
+          --report work/report.json --markdown work/report.md
+        RC=$?
+        set -e
+        test -f work/report.json || { echo "harness produced no report (exit $RC)"; exit 1; }
+
+        VERDICT="$(jq -r .verdict work/report.json)"
+        RULE="$(jq -r '.rule | if . == "" then "unknown" else . end' work/report.json)"
+        NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+        aws s3 cp work/report.json "s3://$REPORTS_BUCKET/$SHORT/$NOW.json" --only-show-errors
+        aws dynamodb put-item --table-name "$RESULTS_TABLE" --item "$(jq -n \
+          --arg pk "RULE#$RULE" --arg sk "REPORT#$NOW" --arg verdict "$VERDICT" \
+          --arg pr "$PR" --arg commit "$COMMIT_ID" --arg report "$(jq -c . work/report.json)" \
+          '{pk: {S: $pk}, sk: {S: $sk}, verdict: {S: $verdict}, pr: {N: $pr}, commit: {S: $commit}, report: {S: $report}}')"
+
+        jq -n --rawfile body work/report.md '{body: $body}' \
+          | gh_api -X POST "$API/issues/$PR/comments" -d @- > /dev/null
+
+        if [[ "$RC" -ne 0 ]]; then
+          set_status failure "Rule failed the gauntlet"
+          gh_api -X PATCH "$API/pulls/$PR" -d '{"state": "closed"}' > /dev/null
+          echo "verdict $VERDICT: PR #$PR closed"
+          exit 1
+        fi
+        set_status pending "Tests passed ($VERDICT), waiting for human approval"

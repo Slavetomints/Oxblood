@@ -1,0 +1,24 @@
+[package]
+name = "oxblood-harness"
+version = "0.1.0"
+description = "Rule gauntlet for the Oxblood rules pipeline: safety gate, true/false positive tests, ruleset bundling"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hex = "0.4.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+# Same crate and version as the analyzer (one Cargo.lock), so a rule that
+# passes here behaves identically in production.
+yara-x = "1.25.0"
+
+[dev-dependencies]
+oxblood-testbed = { path = "../testbed" }

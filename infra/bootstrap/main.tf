@@ -28,6 +28,8 @@ module "artifacts" {
 module "ci_oidc" {
   source               = "../modules/ci-oidc"
   github_repository    = var.github_repository
+  github_owner_id      = var.github_owner_id
+  github_repository_id = var.github_repository_id
   deploy_environment   = var.deploy_environment
   create_oidc_provider = var.create_oidc_provider
   state_bucket_arn     = module.state.arn

@@ -27,3 +27,21 @@ output "analyzer_function" {
   description = "Analyzer Lambda function name."
   value       = module.analyzer.function_name
 }
+
+output "drafter" {
+  description = "Drafter function and the secret that must hold its GitHub token."
+  value = {
+    function_name = module.drafter.function_name
+    token_secret  = module.drafter.github_token_secret_name
+  }
+}
+
+output "rules_pipeline" {
+  description = "Rules pipeline, its GitHub connection (authorize once in the console), and its token secret."
+  value = {
+    name              = module.rules_pipeline.pipeline_name
+    connection_arn    = module.rules_pipeline.connection_arn
+    connection_status = module.rules_pipeline.connection_status
+    token_secret      = module.rules_pipeline.github_token_secret_name
+  }
+}
