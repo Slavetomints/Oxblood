@@ -45,3 +45,11 @@ output "rules_pipeline" {
     token_secret      = module.rules_pipeline.github_token_secret_name
   }
 }
+
+output "notifier" {
+  description = "Notifier function and the secret that must hold the Discord webhook URL."
+  value = {
+    function_name  = module.notifier.function_name
+    webhook_secret = module.notifier.webhook_secret_name
+  }
+}

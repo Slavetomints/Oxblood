@@ -1,5 +1,5 @@
-# Rules pipeline: CodePipeline V2, triggered by pull requests from candidate/*
-# branches that touch rules/candidates/.
+# Rules pipeline: CodePipeline V2, triggered by pull requests into main that
+# touch rules/candidates/. The builds reject anything not from candidate/<sha>.
 #
 #   Source -> Validate-and-Test (CodeBuild) -> Approve (human) -> Deploy (CodeBuild)
 #
@@ -369,8 +369,10 @@ resource "aws_codepipeline" "this" {
       source_action_name = "Source"
       pull_request {
         events = ["OPEN", "UPDATED"]
+        # For pull requests this filter is the DESTINATION branch. The source
+        # branch (candidate/<sha>) is enforced inside the buildspecs.
         branches {
-          includes = ["candidate/*"]
+          includes = ["main"]
         }
         file_paths {
           includes = ["rules/candidates/**"]
@@ -394,7 +396,10 @@ resource "aws_codepipeline" "this" {
         FullRepositoryId     = var.github_repository
         BranchName           = "main"
         OutputArtifactFormat = "CODE_ZIP"
-        DetectChanges        = "false"
+        # Must stay true: with it off, CodePipeline registers no webhook and
+        # the pull request trigger never fires. The trigger filter, not this
+        # flag, decides which events start the pipeline.
+        DetectChanges = "true"
       }
     }
   }

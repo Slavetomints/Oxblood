@@ -39,3 +39,12 @@ module "rules_pipeline" {
   rulesets_bucket   = module.storage.rulesets_bucket
   results_table     = module.storage.results_table
 }
+
+module "notifier" {
+  source             = "../../modules/notifier"
+  artifacts_bucket   = var.artifacts_bucket
+  artifact_version   = var.artifact_version
+  results_stream_arn = module.storage.results_table.stream_arn
+  pipeline_name      = module.rules_pipeline.pipeline_name
+  github_repository  = var.github_repository
+}

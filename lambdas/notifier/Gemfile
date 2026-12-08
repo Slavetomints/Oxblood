@@ -1,0 +1,12 @@
+# frozen_string_literal: true
+
+source 'https://rubygems.org'
+
+# Pure-Ruby gems only; see lambdas/drafter/Gemfile.
+gem 'aws-sdk-secretsmanager', '~> 1.0'
+
+group :development, :test do
+  gem 'bundler-audit', require: false
+  gem 'rspec', '~> 3.13'
+  gem 'rubocop', require: false
+end

@@ -12,9 +12,9 @@ closes the loop.
 Samples are **never executed**, and the LLM **never sees sample bytes**, only
 extracted features.
 
-> **Status: Phase 1 of 6 (foundation).** Infra, CI, and deploy plumbing are
-> built. The analyzer, drafter, notifier, and rules pipeline described below are
-> the design and are not implemented yet. See [Roadmap](#roadmap).
+> **Status: all components built.** Analyzer, drafter, rules pipeline, and
+> notifier are implemented and tested. See [Roadmap](#roadmap) for what is
+> deployed and [docs/setup.md](docs/setup.md) to stand it up.
 
 ---
 

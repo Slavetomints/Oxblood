@@ -119,3 +119,78 @@ cd infra/envs/dev
 terraform init -backend-config="bucket=<state bucket>"
 terraform plan
 ```
+
+## 4. After the first full deploy
+
+Four things Terraform cannot do for you. Until they are done the Lambdas and
+the pipeline exist but fail at runtime.
+
+### GitHub tokens
+
+Two fine-grained personal access tokens (GitHub > Settings > Developer settings),
+each scoped to **only this repository**:
+
+| Token | Repository permissions | Used by |
+| --- | --- | --- |
+| Drafter | Contents: read/write, Pull requests: read/write | Drafter Lambda, to push a candidate branch and open the PR |
+| Pipeline | Contents: read/write, Pull requests: read/write, Commit statuses: read/write | Rules pipeline, to comment, report `oxblood/rules-pipeline`, and merge |
+
+They are separate on purpose. Only the pipeline token can report the commit
+status that the `main` ruleset requires, so a stolen drafter token can propose a
+rule but cannot make it mergeable.
+
+```sh
+aws secretsmanager put-secret-value --secret-id oxblood/github-token --secret-string '<drafter token>'
+aws secretsmanager put-secret-value --secret-id oxblood/github-pipeline-token --secret-string '<pipeline token>'
+```
+
+### Discord webhook
+
+Channel settings > Integrations > Webhooks > New webhook, then:
+
+```sh
+aws secretsmanager put-secret-value --secret-id oxblood/discord-webhook --secret-string '<webhook url>'
+```
+
+### GitHub connection
+
+Terraform creates the CodeConnections connection in `PENDING`. Authorize it once:
+AWS console > Developer Tools > Settings > Connections > `oxblood-github` >
+**Update pending connection**. In the popup, use **Install a new app** and
+install the AWS Connector app on this repository only, then **Connect**.
+
+Check the result at github.com/settings/installations: "AWS Connector for
+GitHub" must be listed under **Installed GitHub Apps**, with this repository
+selected. If it only appears under *Authorized* GitHub Apps, the connection
+can still read the repository (it is public) but GitHub delivers no pull
+request events, and the rules pipeline never starts. Install the app from
+github.com/apps/aws-connector-for-github to fix it.
+
+### Corpora
+
+```sh
+scripts/seed-corpora.sh "$(terraform -chdir=infra/envs/dev output -json buckets | jq -r .corpora)"
+```
+
+Downloads Windows builds from the latest official releases of about 20
+open-source projects (the goodware set), generates the synthetic families, and
+uploads both. Re-run it any time to refresh.
+
+### Branch ruleset
+
+Add `oxblood/rules-pipeline` to the required status checks on `main`, next to
+`ci-ok`. Do this after the pipeline has reported the status once, so GitHub
+offers it in the picker.
+
+## 5. Try it
+
+```sh
+SAMPLES="$(terraform -chdir=infra/envs/dev output -json buckets | jq -r .samples)"
+cargo run -p oxblood-testbed -- /tmp/oxblood-samples --variants 2 --eicar
+aws s3 cp /tmp/oxblood-samples/copperjackal-00.exe "s3://$SAMPLES/"
+```
+
+Within a minute: an `UNMATCHED` item in the results table, a pull request
+labelled `ai-generated`, a pipeline execution, a test report as a PR comment,
+and an approval request in Discord. Approve it, then upload
+`copperjackal-01.exe`: it comes back `MATCHED` by the rule you just shipped.
