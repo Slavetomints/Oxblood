@@ -19,4 +19,3 @@ rule CandidateCopperJackalLoader {
         filesize >= 1KB and filesize <= 50KB and
         3 of them
 }
-
