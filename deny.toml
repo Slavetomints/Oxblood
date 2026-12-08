@@ -1,0 +1,41 @@
+# cargo-deny config (https://embarkstudios.github.io/cargo-deny/)
+[graph]
+targets = ["aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnu"]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+  # "Unmaintained" notice, not a vulnerability. chrono arrives transitively
+  # through yara-x (yara-x-proto) and aws_lambda_events; neither offers a way
+  # to drop it. Revisit when yara-x moves off chrono.
+  { id = "RUSTSEC-2026-0543", reason = "transitive via yara-x and aws_lambda_events, no alternative" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "CC0-1.0",
+  "MPL-2.0",
+  "BSL-1.0",
+  "CDLA-Permissive-2.0",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

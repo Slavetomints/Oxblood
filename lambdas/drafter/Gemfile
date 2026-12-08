@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+source 'https://rubygems.org'
+
+# Pure-Ruby gems only: build-artifacts.sh vendors on the build host, so a
+# native extension would be compiled for the wrong architecture.
+gem 'aws-sdk-bedrockruntime', '~> 1.0'
+gem 'aws-sdk-secretsmanager', '~> 1.0'
+
+group :development, :test do
+  gem 'bundler-audit', require: false
+  gem 'rspec', '~> 3.13'
+  gem 'rubocop', require: false
+end

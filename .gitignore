@@ -1,0 +1,32 @@
+# Rust
+/target/
+
+# Build outputs
+/dist/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+*.tfvars
+!*.tfvars.example
+backend.hcl
+
+# Ruby
+.bundle/
+**/vendor/bundle/
+
+# Corpora and samples never live in git
+/corpora/
+*.exe
+*.dll
+*.sys
+*.bin
+*.zip
+
+# Local env
+.env
+.env.*

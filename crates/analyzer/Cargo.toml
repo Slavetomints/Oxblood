@@ -1,0 +1,32 @@
+[package]
+name = "oxblood-analyzer"
+version = "0.1.0"
+description = "Oxblood analyzer Lambda: static features + YARA-X scan, results to DynamoDB"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "oxblood-analyzer"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+# No default features: the SDK defaults pull in the legacy hyper 0.14 /
+# rustls 0.21 stack, which carries open advisories. The Lambda gets its
+# credentials from the environment, so SSO and friends are not needed either.
+aws-config = { version = "1.13.4", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio"] }
+aws-sdk-dynamodb = { version = "1.141.0", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio"] }
+aws-sdk-s3 = { version = "1.163.0", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio"] }
+aws_lambda_events = { version = "1.2.1", default-features = false, features = ["s3"] }
+chrono = "0.4.45"
+lambda_runtime = "1.5.0"
+oxblood-features = { version = "0.1.0", path = "../features" }
+serde_json = "1.0.157"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+tracing = "0.1.44"
+yara-x = "1.25.0"

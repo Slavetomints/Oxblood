@@ -1,0 +1,7 @@
+[toolchain]
+channel = "1.100"
+components = ["rustfmt", "clippy"]
+# aarch64-unknown-linux-gnu: Lambda on Graviton (cargo-lambda cross-compiles via zig)
+# x86_64-pc-windows-gnu: harmless synthetic PE samples built by crates/testbed
+targets = ["aarch64-unknown-linux-gnu", "x86_64-pc-windows-gnu"]
+profile = "minimal"
