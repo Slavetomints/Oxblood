@@ -78,7 +78,10 @@ main-only. Without it, a workflow on any branch (including drafter-created
 `candidate/*` branches) could request the apply role, gated only by the
 reviewer prompt.
 
-### Branch ruleset on `main`
+### Branch ruleset on `main` (optional)
+
+Skip this for a short-lived deployment; see section 4 for the trade-off. It
+ends direct pushes to `main`, so set it up only once CI is known to pass.
 
 Settings > Rules > Rulesets > New branch ruleset, target `main`:
 
@@ -176,21 +179,32 @@ Downloads Windows builds from the latest official releases of about 20
 open-source projects (the goodware set), generates the synthetic families, and
 uploads both. Re-run it any time to refresh.
 
-### Branch ruleset
+### Branch ruleset (optional, recommended for anything long-lived)
 
 Add `oxblood/rules-pipeline` to the required status checks on `main`, next to
 `ci-ok`. Do this after the pipeline has reported the status once, so GitHub
 offers it in the picker.
 
+This is what turns the two-token design into an enforced control: with the
+status required, only the pipeline can make a candidate mergeable. It also ends
+direct pushes to `main`, so every change then needs a pull request that passes
+CI. The current deployment leaves it off; see "Known gaps" in the README.
+
+## Operating notes
+
+- **Updating the pipeline cancels runs in flight.** Any deploy that changes the
+  CodePipeline definition cancels executions that are running or waiting for
+  approval. Do not deploy while a rule is waiting for review. To re-run a
+  cancelled candidate, push an empty commit to its branch.
+- **A sample is drafted once.** The drafter skips a sample whose
+  `candidate/<hash>` branch exists. Delete the branch to draft it again.
+- **Stream subscriptions start at the latest record.** Results written before a
+  Lambda's event source mapping is enabled are never delivered to it.
+- **Bedrock model access.** The drafter defaults to Claude Sonnet 4.6. Check
+  that the account can invoke the model in `drafter_model_id` before deploying.
+
 ## 5. Try it
 
-```sh
-SAMPLES="$(terraform -chdir=infra/envs/dev output -json buckets | jq -r .samples)"
-cargo run -p oxblood-testbed -- /tmp/oxblood-samples --variants 2 --eicar
-aws s3 cp /tmp/oxblood-samples/copperjackal-00.exe "s3://$SAMPLES/"
-```
-
-Within a minute: an `UNMATCHED` item in the results table, a pull request
-labelled `ai-generated`, a pipeline execution, a test report as a PR comment,
-and an approval request in Discord. Approve it, then upload
-`copperjackal-01.exe`: it comes back `MATCHED` by the rule you just shipped.
+Follow [demo.md](demo.md). It walks the whole loop: a known threat matching, an
+unknown sample being drafted, tested, approved, and shipped, a second variant
+being caught by the new rule, and a deliberately bad rule being rejected.
