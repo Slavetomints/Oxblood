@@ -42,7 +42,7 @@ cargo run -q -p oxblood-testbed -- /tmp/oxblood-demo --variants 12 --eicar
 
 **Pick a family and two variant numbers nobody has uploaded before.** A sample
 is only drafted once, and once a family's rule is live every variant matches
-it. `ashenmoth` already has a live rule. Use `copperjackal` or `velvetheron`:
+it. `ashenmoth` and `velvetheron` already have live rules. Use `copperjackal`:
 
 ```sh
 FAMILY=copperjackal; A=07; B=08
