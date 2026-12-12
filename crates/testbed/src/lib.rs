@@ -79,6 +79,453 @@ pub const FAMILIES: &[Family] = &[
             ("WINHTTP.dll", &["WinHttpOpen", "WinHttpSendRequest"]),
         ],
     },
+    Family {
+        name: "ironwren",
+        markers: &[
+            "IronWren dropper 1.4",
+            "wren_task_%08x",
+            "https://api.ironwren.invalid/checkin",
+            "%TEMP%\\iwren_payload.bin",
+            "schtasks /create /tn WrenUpdate",
+        ],
+        wide_markers: &["Local\\IronWrenInstance"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["CreateProcessW", "GetTempPathW", "WriteFile", "ExitProcess"],
+            ),
+            ("URLMON.dll", &["URLDownloadToFileW"]),
+        ],
+    },
+    Family {
+        name: "saltmantis",
+        markers: &[
+            "SaltMantis keylog module",
+            "mantis_keys_%s.log",
+            "ftp://store.saltmantis.invalid/in",
+            "[SM-HOOK] installed",
+            "sm_session=%s;slot=%d",
+        ],
+        wide_markers: &["SaltMantisHiddenWindow"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &[
+                    "GetModuleHandleW",
+                    "CreateFileW",
+                    "WriteFile",
+                    "ExitProcess",
+                ],
+            ),
+            (
+                "USER32.dll",
+                &[
+                    "SetWindowsHookExW",
+                    "GetAsyncKeyState",
+                    "GetForegroundWindow",
+                ],
+            ),
+        ],
+    },
+    Family {
+        name: "duskviper",
+        markers: &[
+            "DuskViper RAT 3.2",
+            "dv_cmd_%04x",
+            "https://c2.duskviper.invalid/poll",
+            "Global\\DV_7731_lock",
+            "dv-shell>",
+        ],
+        wide_markers: &["Software\\DuskViper\\Run"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &[
+                    "CreatePipe",
+                    "CreateProcessA",
+                    "PeekNamedPipe",
+                    "ExitProcess",
+                ],
+            ),
+            ("WS2_32.dll", &["socket", "connect", "recv"]),
+        ],
+    },
+    Family {
+        name: "glassorca",
+        markers: &[
+            "GlassOrca wiper",
+            "go_wipe_pass=%d",
+            "\\\\.\\PhysicalDrive%d",
+            "https://beacon.glassorca.invalid/done",
+            "ORCA-KILL-SWITCH",
+        ],
+        wide_markers: &["GlassOrcaService"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["CreateFileW", "DeviceIoControl", "WriteFile", "ExitProcess"],
+            ),
+            ("ADVAPI32.dll", &["OpenSCManagerW", "CreateServiceW"]),
+        ],
+    },
+    Family {
+        name: "hollowfinch",
+        markers: &[
+            "HollowFinch injector",
+            "hf_target=%s",
+            "svchost.exe -k netsvcs",
+            "https://cfg.hollowfinch.invalid/p.bin",
+            "HF_STAGE_READY",
+        ],
+        wide_markers: &["Local\\HollowFinchEvt"],
+        imports: &[(
+            "KERNEL32.dll",
+            &[
+                "OpenProcess",
+                "VirtualAllocEx",
+                "WriteProcessMemory",
+                "CreateRemoteThread",
+            ],
+        )],
+    },
+    Family {
+        name: "jadecobra",
+        markers: &[
+            "JadeCobra locker",
+            "README_JADE.txt",
+            ".jadecobra",
+            "https://pay.jadecobra.invalid/%s",
+            "vssadmin delete shadows /all /quiet",
+        ],
+        wide_markers: &["JadeCobraMutex"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &[
+                    "FindFirstFileW",
+                    "FindNextFileW",
+                    "MoveFileExW",
+                    "ExitProcess",
+                ],
+            ),
+            ("ADVAPI32.dll", &["CryptAcquireContextW", "CryptGenRandom"]),
+        ],
+    },
+    Family {
+        name: "kilnrat",
+        markers: &[
+            "KilnRat miner 0.9",
+            "stratum+tcp://pool.kilnrat.invalid:3333",
+            "kr_worker_%s",
+            "--donate-level 0",
+            "KILN_THREADS=%d",
+        ],
+        wide_markers: &["KilnRatTray"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["GetSystemInfo", "CreateThread", "Sleep", "ExitProcess"],
+            ),
+            ("USER32.dll", &["GetLastInputInfo"]),
+        ],
+    },
+    Family {
+        name: "lumenwasp",
+        markers: &[
+            "LumenWasp grabber",
+            "wasp_wallets.zip",
+            "https://up.lumenwasp.invalid/w",
+            "Local State",
+            "wallet.dat",
+        ],
+        wide_markers: &["LumenWaspHidden"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &[
+                    "GetEnvironmentVariableW",
+                    "ReadFile",
+                    "CloseHandle",
+                    "ExitProcess",
+                ],
+            ),
+            ("CRYPT32.dll", &["CryptUnprotectData"]),
+        ],
+    },
+    Family {
+        name: "mirebat",
+        markers: &[
+            "MireBat backdoor",
+            "mb_sleep=%u",
+            "https://news.mirebat.invalid/feed.xml",
+            "mirebat_id.dat",
+            "MB-ACK",
+        ],
+        wide_markers: &["Software\\Classes\\MireBat"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["GetComputerNameW", "Sleep", "CreateFileW", "ExitProcess"],
+            ),
+            (
+                "WINHTTP.dll",
+                &["WinHttpOpen", "WinHttpConnect", "WinHttpReadData"],
+            ),
+        ],
+    },
+    Family {
+        name: "nettleox",
+        markers: &[
+            "NettleOx spreader",
+            "\\\\%s\\ADMIN$\\nox.exe",
+            "nox_scan_%d.%d.%d.%d",
+            "https://seed.nettleox.invalid/peers",
+            "NOX_SPREAD_DONE",
+        ],
+        wide_markers: &["NettleOxPeer"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["CopyFileW", "GetTickCount", "Sleep", "ExitProcess"],
+            ),
+            ("MPR.dll", &["WNetAddConnection2W"]),
+            ("NETAPI32.dll", &["NetShareEnum"]),
+        ],
+    },
+    Family {
+        name: "opalshrike",
+        markers: &[
+            "OpalShrike fetcher",
+            "https://files.opalshrike.invalid/s2.dat",
+            "os_tmp_%u.dll",
+            "rundll32.exe %s,Start",
+            "SHRIKE-OK",
+        ],
+        wide_markers: &["OpalShrikeOnce"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["GetTempPathA", "WinExec", "DeleteFileA", "ExitProcess"],
+            ),
+            ("URLMON.dll", &["URLDownloadToFileA"]),
+        ],
+    },
+    Family {
+        name: "pitchlynx",
+        markers: &[
+            "PitchLynx capture",
+            "lynx_shot_%lu.bmp",
+            "https://img.pitchlynx.invalid/u",
+            "PL_INTERVAL=%d",
+            "lynx-capture-v1",
+        ],
+        wide_markers: &["PitchLynxWnd"],
+        imports: &[
+            ("USER32.dll", &["GetDC", "GetSystemMetrics", "ReleaseDC"]),
+            (
+                "GDI32.dll",
+                &["BitBlt", "CreateCompatibleDC", "CreateCompatibleBitmap"],
+            ),
+        ],
+    },
+    Family {
+        name: "quartzeel",
+        markers: &[
+            "QuartzEel socks",
+            "qe_relay=%s:%u",
+            "tcp://hub.quartzeel.invalid:1080",
+            "QE-HELLO",
+            "eel_session_%08x",
+        ],
+        wide_markers: &["QuartzEelSvc"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["CreateThread", "WaitForSingleObject", "ExitProcess"],
+            ),
+            ("WS2_32.dll", &["bind", "listen", "accept", "select"]),
+        ],
+    },
+    Family {
+        name: "rustgecko",
+        markers: &[
+            "RustGecko loader",
+            "rg_blob_key=%s",
+            "https://cdn.rustgecko.invalid/b64",
+            "RG_XOR_7F",
+            "gecko_loader_ok",
+        ],
+        wide_markers: &["Local\\RustGeckoMx"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &[
+                    "VirtualAlloc",
+                    "VirtualProtect",
+                    "CreateThread",
+                    "ExitProcess",
+                ],
+            ),
+            ("CRYPT32.dll", &["CryptStringToBinaryA"]),
+        ],
+    },
+    Family {
+        name: "slatecrow",
+        markers: &[
+            "SlateCrow clipper",
+            "crow_addr_btc=%s",
+            "https://cfg.slatecrow.invalid/a.json",
+            "bc1qslatecrowexample",
+            "CROW_CLIP_ON",
+        ],
+        wide_markers: &["SlateCrowClip"],
+        imports: &[
+            (
+                "USER32.dll",
+                &[
+                    "OpenClipboard",
+                    "GetClipboardData",
+                    "SetClipboardData",
+                    "CloseClipboard",
+                ],
+            ),
+            (
+                "KERNEL32.dll",
+                &["GlobalLock", "GlobalUnlock", "ExitProcess"],
+            ),
+        ],
+    },
+    Family {
+        name: "tallowmink",
+        markers: &[
+            "TallowMink bot",
+            "tm_irc_nick=%s",
+            "irc://chat.tallowmink.invalid:6667",
+            "#mink-ops",
+            "PRIVMSG %s :ready",
+        ],
+        wide_markers: &["TallowMinkNick"],
+        imports: &[
+            ("KERNEL32.dll", &["GetVersionExW", "Sleep", "ExitProcess"]),
+            ("WS2_32.dll", &["gethostbyname", "connect", "send", "recv"]),
+        ],
+    },
+    Family {
+        name: "umberhare",
+        markers: &[
+            "UmberHare dropper",
+            "uh_res_%d.bin",
+            "https://drop.umberhare.invalid/pkg",
+            "reg add HKCU\\Software\\UH /v k",
+            "HARE_DROPPED",
+        ],
+        wide_markers: &["UmberHareDone"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &[
+                    "FindResourceW",
+                    "LoadResource",
+                    "SizeofResource",
+                    "WriteFile",
+                ],
+            ),
+            ("SHELL32.dll", &["ShellExecuteW"]),
+        ],
+    },
+    Family {
+        name: "vellumtoad",
+        markers: &[
+            "VellumToad macro helper",
+            "vt_doc_%s.docm",
+            "https://tpl.vellumtoad.invalid/t.dotm",
+            "AutoOpen",
+            "VT_TEMPLATE_INJECT",
+        ],
+        wide_markers: &["VellumToadAddin"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["GetModuleFileNameW", "CreateFileW", "ExitProcess"],
+            ),
+            ("OLE32.dll", &["CoInitialize", "CoCreateInstance"]),
+        ],
+    },
+    Family {
+        name: "wickerhawk",
+        markers: &[
+            "WickerHawk monitor",
+            "wh_audio_%u.wav",
+            "https://sync.wickerhawk.invalid/m",
+            "WH_MIC_ON",
+            "hawk-session",
+        ],
+        wide_markers: &["WickerHawkMon"],
+        imports: &[
+            ("WINMM.dll", &["waveInOpen", "waveInStart", "waveInClose"]),
+            ("KERNEL32.dll", &["CreateFileW", "WriteFile", "ExitProcess"]),
+        ],
+    },
+    Family {
+        name: "yarrowmole",
+        markers: &[
+            "YarrowMole installer",
+            "\\\\.\\PhysicalDrive0",
+            "ym_mbr_backup.bin",
+            "https://ping.yarrowmole.invalid/i",
+            "MOLE_STAGE_%d",
+        ],
+        wide_markers: &["YarrowMoleBoot"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["CreateFileA", "ReadFile", "SetFilePointer", "ExitProcess"],
+            ),
+            (
+                "ADVAPI32.dll",
+                &["AdjustTokenPrivileges", "LookupPrivilegeValueA"],
+            ),
+        ],
+    },
+    Family {
+        name: "zincmarten",
+        markers: &[
+            "ZincMarten exfil",
+            "zm_chunk_%03d.part",
+            "https://store.zincmarten.invalid/put",
+            "ZM-UPLOAD-COMPLETE",
+            "zinc_marten_cfg",
+        ],
+        wide_markers: &["ZincMartenQueue"],
+        imports: &[
+            (
+                "KERNEL32.dll",
+                &["FindFirstFileW", "ReadFile", "GetFileSizeEx", "ExitProcess"],
+            ),
+            (
+                "WININET.dll",
+                &["InternetOpenW", "HttpOpenRequestW", "HttpSendRequestW"],
+            ),
+        ],
+    },
+    Family {
+        name: "brinekite",
+        markers: &[
+            "BrineKite persist",
+            "schtasks /create /sc onlogon /tn BrineKite",
+            "bk_payload_path=%s",
+            "https://cfg.brinekite.invalid/k",
+            "KITE_PERSIST_OK",
+        ],
+        wide_markers: &["Software\\Microsoft\\Windows\\CurrentVersion\\Run\\BrineKite"],
+        imports: &[
+            (
+                "ADVAPI32.dll",
+                &["RegCreateKeyExW", "RegSetValueExW", "RegCloseKey"],
+            ),
+            ("KERNEL32.dll", &["GetModuleFileNameW", "ExitProcess"]),
+        ],
+    },
 ];
 
 /// Look a family up by name.

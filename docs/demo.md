@@ -3,6 +3,23 @@
 A walk through the whole loop in about ten minutes. Every command is copy and
 paste. Expected results are listed so you can tell quickly if something is off.
 
+## The one-command version
+
+```sh
+aws login
+cd ~/repos/Oxblood && git pull origin main
+scripts/demo.sh
+```
+
+`scripts/demo.sh` runs all seven steps below in order. It pauses before each
+step until you press Enter, waits for each stage, and stops with a clear
+message if something is off. The only thing it leaves to you is the approval
+click in step 5. It defaults to `copperjackal` variants 07 and 08; see
+`scripts/demo.sh --help` for `--family`, `--a`, `--b`, and `--from STEP` (to
+resume after a problem).
+
+The rest of this page is the same demo by hand, and what to say at each step.
+
 ## Before you start
 
 Do these a few minutes ahead, not in front of the audience.
@@ -42,7 +59,9 @@ cargo run -q -p oxblood-testbed -- /tmp/oxblood-demo --variants 12 --eicar
 
 **Pick a family and two variant numbers nobody has uploaded before.** A sample
 is only drafted once, and once a family's rule is live every variant matches
-it. `ashenmoth` and `velvetheron` already have live rules. Use `copperjackal`:
+it. `ashenmoth`, `velvetheron`, `ironwren` and `saltmantis` already have live
+rules. Use `copperjackal`. Every other family is unused, so any of them works
+for practice or as a backup (`ls /tmp/oxblood-demo` lists them all):
 
 ```sh
 FAMILY=copperjackal; A=07; B=08
