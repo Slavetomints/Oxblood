@@ -3,7 +3,7 @@
 source 'https://rubygems.org'
 
 # Pure-Ruby gems only; see lambdas/drafter/Gemfile.
-gem 'aws-sdk-secretsmanager', '~> 1.0'
+gem 'aws-sdk-secretsmanager', '~> 1.152'
 
 group :development, :test do
   gem 'bundler-audit', require: false

@@ -4,8 +4,8 @@ source 'https://rubygems.org'
 
 # Pure-Ruby gems only: build-artifacts.sh vendors on the build host, so a
 # native extension would be compiled for the wrong architecture.
-gem 'aws-sdk-bedrockruntime', '~> 1.0'
-gem 'aws-sdk-secretsmanager', '~> 1.0'
+gem 'aws-sdk-bedrockruntime', '~> 1.101'
+gem 'aws-sdk-secretsmanager', '~> 1.152'
 
 group :development, :test do
   gem 'bundler-audit', require: false
